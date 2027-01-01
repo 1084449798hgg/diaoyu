@@ -177,9 +177,11 @@ body {
 .tabbar-item { gap: 4px; font-size: 10px; letter-spacing: .02em; color: var(--ink-3); position: relative; }
 .tabbar-item svg { width: 21px; height: 21px; stroke-width: 1.7; }
 .tabbar-item.active { color: var(--ink); font-weight: 700; }
-.tabbar-item.active::after {
-  content: ""; position: absolute; bottom: 6px; width: 14px; height: 2.5px; border-radius: 2px;
-  background: var(--lime-deep);
+/* 选中指示条由 motion layoutId 接管，切 Tab 时弹性滑到目标（App.jsx） */
+.tab-ind {
+  position: absolute; bottom: 6px; left: 50%; width: 14px; height: 2.5px;
+  border-radius: 2px; background: var(--lime-deep); margin-left: -7px;
+  pointer-events: none;
 }
 
 /* ---------- 排版原语 ---------- */
@@ -1406,4 +1408,34 @@ body {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- 11. 移动端触控手感地基 ----------
+   对齐原生 App：无灰色点击高亮、无双击缩放延迟、滚动不穿透到底层页面、
+   所有可点控件按下即给轻微缩放反馈（符合苹果 pointer-down 立即响应）。 */
+.phone-frame {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
+}
+.page, .sheet, .app-layer {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+button, a, [role='button'] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.chip:active:not(:disabled),
+.p-pill:active,
+.hx-method-item:active,
+.hx-quick-ico:active,
+.cm-seg-btn:active,
+.more-row:active {
+  transform: scale(.955);
+  transition: transform .1s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip:active, .p-pill:active, .hx-method-item:active,
+  .hx-quick-ico:active, .cm-seg-btn:active, .more-row:active,
+  .p-btn:active, .btn:active { transform: none !important; }
 }

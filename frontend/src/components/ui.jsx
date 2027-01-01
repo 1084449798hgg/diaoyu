@@ -1,15 +1,50 @@
-import React from 'react';
+import React, { useId, useRef, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useMotionValue, useTransform, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence, useMotionValue, useTransform, useDragControls, animate } from 'framer-motion';
 import Icon from './icons.jsx';
 import { SPRING, ENABLE_MOTION, MOTION_VARIANTS } from '../motion/config.js';
 import { useReducedMotionSafe, useHaptic } from '../motion/hooks.js';
 
+/**
+ * 联动数字补间：地区/日期切换导致指数变化时，从当前值平滑滚到新值（可随时打断，
+ * 从实时值起播，符合苹果「连续、可打断」的交互原则）。reduced-motion 下直接跳变。
+ */
+export function useAnimatedNumber(value, duration = 0.55) {
+  const reduce = useReducedMotionSafe();
+  const target = Number(value) || 0;
+  const [display, setDisplay] = useState(target);
+  const current = useRef(target);
+  useEffect(() => {
+    if (reduce) {
+      current.current = target;
+      setDisplay(target);
+      return undefined;
+    }
+    const controls = animate(current.current, target, {
+      duration,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (v) => {
+        const n = Math.round(v);
+        current.current = n;
+        setDisplay(n);
+      },
+    });
+    return () => controls.stop();
+  }, [target, duration, reduce]);
+  return display;
+}
+
+export function AnimatedNumber({ value, children }) {
+  const display = useAnimatedNumber(value);
+  return <>{display}{children}</>;
+}
+
 /** 分数圆环 */
 export function ScoreRing({ score, level, size = 96 }) {
+  const aScore = useAnimatedNumber(score, 0.6);
   const r = (size - 12) / 2;
   const c = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, score)) / 100;
+  const pct = Math.max(0, Math.min(100, aScore)) / 100;
   const color = level === '窗口期' ? 'var(--green)' : level === '较好' ? 'var(--blue)' : level === '一般' ? 'var(--amber)' : 'var(--red)';
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
@@ -18,10 +53,9 @@ export function ScoreRing({ score, level, size = 96 }) {
         cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round"
         strokeDasharray={c} strokeDashoffset={c * (1 - pct)}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        style={{ transition: 'stroke-dashoffset 0.6s ease' }}
       />
       <text x="50%" y="47%" textAnchor="middle" dominantBaseline="middle" fill="#eaf6fa" fontSize={size * 0.3} fontWeight="800">
-        {score}
+        {aScore}
       </text>
       <text x="50%" y="66%" textAnchor="middle" dominantBaseline="middle" fill={color} fontSize={size * 0.14} fontWeight="600">
         {level}
@@ -128,23 +162,37 @@ export function Sheet({ open, title, onClose, children }) {
   return host ? createPortal(content, host) : content;
 }
 
+/** 分段控件：弹簧滑块在选项间平滑迁移，每个实例独立 layoutId，互不串扰 */
 export function Segmented({ options, value, onChange }) {
+  const uid = useId();
+  const reduce = useReducedMotionSafe();
+  const vibrate = useHaptic();
   return (
     <div style={{ display: 'flex', background: 'var(--seg-bg)', borderRadius: 12, padding: 3, gap: 2 }}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          onClick={() => onChange(o.value)}
-          style={{
-            flex: 1, padding: '7px 0', borderRadius: 9, fontSize: 12.5, fontWeight: 600,
-            background: value === o.value ? '#0d1a15' : 'transparent',
-            color: value === o.value ? '#fff' : 'var(--ink-2, #5c6862)',
-            transition: 'all 0.15s',
-          }}
-        >
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={o.value}
+            onClick={() => { if (!on) vibrate(6); onChange(o.value); }}
+            style={{
+              position: 'relative', flex: 1, padding: '7px 0', borderRadius: 9, fontSize: 12.5, fontWeight: 600,
+              background: 'transparent',
+              color: on ? '#fff' : 'var(--ink-2, #5c6862)',
+              transition: 'color .2s',
+            }}
+          >
+            {on && (
+              <motion.span
+                layoutId={`seg-${uid}`}
+                transition={reduce ? { duration: 0 } : SPRING.ui}
+                style={{ position: 'absolute', inset: 0, borderRadius: 9, background: '#0d1a15' }}
+              />
+            )}
+            <span style={{ position: 'relative', zIndex: 1 }}>{o.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

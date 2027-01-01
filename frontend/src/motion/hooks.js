@@ -2,8 +2,9 @@
  * 交互基础 hooks：无障碍、触觉反馈、主题。
  * iOS Safari 无 navigator.vibrate，触觉调用静默降级（安卓 Chrome 生效）。
  */
-import { useReducedMotion as useFramerReducedMotion } from 'framer-motion';
+import { useReducedMotion as useFramerReducedMotion, useMotionValue, animate } from 'framer-motion';
 import { useEffect, useState, useCallback, useRef } from 'react';
+import { SPRING } from './config.js';
 
 /** 包装 framer-motion 的 useReducedMotion，null 视为 false */
 export function useReducedMotionSafe() {
@@ -28,41 +29,68 @@ export function useHaptic() {
 }
 
 /**
- * 边缘滑动返回：从屏幕左缘起的横向拖拽，超过阈值即触发返回。
- * 返回一个 pointer 事件绑定对象，展开到需要手势的容器上（如 .app-layer）。
- * 只识别「起点在左缘 26px 内、向右滑」的手势，避免与页面内部横向滚动冲突。
+ * 边缘滑动返回（跟手版）：从屏幕左缘 26px 内起手，画面实时跟随手指右移；
+ * 松手按位移（>90px）或速度（>0.45px/ms）决定顺势滑出返回或弹簧归位。
+ * 检测到纵向为主即放弃跟手，把事件交还页面滚动；不抢 pointer capture，
+ * 保证内部按钮点击与逐小时横向滚动完全不受影响。
  */
 export function useEdgeBack(onClose, enabled = true) {
   const vibrate = useHaptic();
-  const start = useRef({ x: 0, y: 0, tracking: false });
+  const reduce = useReducedMotionSafe();
+  const x = useMotionValue(0);
+  const start = useRef({ x: 0, y: 0, tracking: false, width: 0, t: 0, vertical: false });
 
   const onPointerDown = useCallback((e) => {
     if (!enabled) return;
-    const x = e.clientX ?? (e.touches?.[0]?.clientX);
-    const y = e.clientY ?? (e.touches?.[0]?.clientY);
-    if (x == null || y == null) return;
+    const px = e.clientX ?? (e.touches?.[0]?.clientX);
+    const py = e.clientY ?? (e.touches?.[0]?.clientY);
+    if (px == null || py == null) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    if (x - rect.left > 26) return; // 非左缘起手，忽略
-    start.current = { x, y, tracking: true };
+    if (px - rect.left > 26) return; // 非左缘起手，忽略
+    start.current = { x: px, y: py, tracking: true, width: rect.width, t: performance.now(), vertical: false };
   }, [enabled]);
 
-  const onPointerUp = useCallback((e) => {
+  const onPointerMove = useCallback((e) => {
+    const st = start.current;
+    if (!st.tracking) return;
+    const px = e.clientX ?? (e.touches?.[0]?.clientX);
+    const py = e.clientY ?? (e.touches?.[0]?.clientY);
+    if (px == null || py == null) return;
+    const dx = px - st.x;
+    const dy = py - st.y;
+    if (!st.vertical && Math.abs(dy) > Math.max(12, Math.abs(dx) * 1.2)) st.vertical = true;
+    if (st.vertical) return;
+    if (dx > 0) x.set(Math.min(dx, st.width * 0.92));
+    else if (dx < -8) x.set(0);
+  }, [x]);
+
+  const settle = useCallback((e, cancelled) => {
     const st = start.current;
     if (!st.tracking) return;
     start.current.tracking = false;
-    const x = e.clientX ?? (e.changedTouches?.[0]?.clientX);
-    const y = e.clientY ?? (e.changedTouches?.[0]?.clientY);
-    if (x == null || y == null) return;
-    const dx = x - st.x;
-    const dy = y - st.y;
-    // 右滑 >90px 且横向为主（排除斜向误触）→ 返回
-    if (dx > 90 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    const px = e?.clientX ?? e?.changedTouches?.[0]?.clientX ?? st.x;
+    const py = e?.clientY ?? e?.changedTouches?.[0]?.clientY ?? st.y;
+    const dx = px - st.x;
+    const dy = py - st.y;
+    const velocity = dx / Math.max(1, performance.now() - st.t);
+    const shouldClose = !cancelled && !st.vertical &&
+      (dx > 90 || velocity > 0.45) && Math.abs(dx) > Math.abs(dy) * 1.2;
+    if (shouldClose) {
       vibrate(10);
+      // 从实时位置顺势滑出，与 FullLayer 的 exit 并行，可打断、无两段动画
+      animate(x, st.width, { duration: reduce ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] });
       onClose();
+    } else {
+      animate(x, 0, reduce ? { duration: 0 } : SPRING.ui);
     }
-  }, [enabled, onClose, vibrate]);
+  }, [onClose, reduce, vibrate, x]);
 
-  return enabled ? { onPointerDown, onPointerUp } : {};
+  const onPointerUp = useCallback((e) => settle(e, false), [settle]);
+  const onPointerCancel = useCallback((e) => settle(e, true), [settle]);
+
+  return enabled
+    ? { style: { x }, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }
+    : {};
 }
 
 /** Dynamic Type：文字大小三档（HIG 无障碍） */

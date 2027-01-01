@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, todayStr } from '../api.js';
 import { useAuth, useToast, useLocation, forecastParams } from '../store.jsx';
-import { Spinner, Sheet, Segmented } from '../components/ui.jsx';
+import { Spinner, Sheet, Segmented, useAnimatedNumber } from '../components/ui.jsx';
 import { PressureChart, ProbabilityChart } from '../components/Charts.jsx';
 import Icon from '../components/icons.jsx';
 import { upcomingWindow } from '../utils/windows.js';
@@ -161,6 +161,7 @@ export default function FishingIndexPage({ onNavigateToMap, onOpenReasoning }) {
   const nowHour = new Date().getHours();
   const cur = hourly[nowHour] || hourly[0];
   const score = Math.round(forecast?.bestWindow?.avgScore ?? 0);
+  const animScore = useAnimatedNumber(score, 0.6);
   const [bite] = biteText(score);
   const nextWin = upcomingWindow(hourly, nowHour);
   const inWindow = !!(nextWin && nowHour >= nextWin.startH && nowHour < nextWin.endH);
@@ -187,7 +188,7 @@ export default function FishingIndexPage({ onNavigateToMap, onOpenReasoning }) {
             <div className="wx-title">钓鱼天气<em>{weekdayEn()} · {dateEn()}</em></div>
             <div className="wx-locline">
               <Icon name="pin" size={11} />
-              <span>{forecast?.spotName || '千岛湖中心湖区钓场'}</span>
+              <span>{forecast?.spotName || loc.label || '当前钓点'}</span>
               <Icon name="right" size={10} style={{ opacity: .4 }} />
               <span className="wx-refresh"><Icon name="clock" size={10} />{hh(nowHour)}:{String(new Date().getMinutes()).padStart(2, '0')} 更新</span>
             </div>
@@ -292,12 +293,12 @@ export default function FishingIndexPage({ onNavigateToMap, onOpenReasoning }) {
                   <circle cx="52" cy="52" r="42" fill="none" stroke="#f0f2ec" strokeWidth="9" />
                   <circle
                     cx="52" cy="52" r="42" fill="none" stroke="url(#biteArc)" strokeWidth="9" strokeLinecap="round"
-                    strokeDasharray={`${2 * Math.PI * 42 * (Math.min(100, score) / 100)} ${2 * Math.PI * 42}`}
+                    strokeDasharray={`${2 * Math.PI * 42 * (Math.min(100, animScore) / 100)} ${2 * Math.PI * 42}`}
                     transform="rotate(-90 52 52)"
                   />
                 </svg>
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <span style={{ fontFamily: 'var(--font-num)', fontSize: 30, fontWeight: 800, letterSpacing: '-.06em', lineHeight: 1 }}>{score}</span>
+                  <span style={{ fontFamily: 'var(--font-num)', fontSize: 30, fontWeight: 800, letterSpacing: '-.06em', lineHeight: 1 }}>{animScore}</span>
                   <span style={{ fontSize: 8.5, color: 'var(--ink-3)', marginTop: 2, fontWeight: 600 }}>分</span>
                 </div>
                 <div style={{ position: 'absolute', left: '50%', bottom: -2, transform: 'translateX(-50%)' }}>

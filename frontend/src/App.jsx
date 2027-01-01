@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from './store.jsx';
 import { SPRING, MOTION_VARIANTS, ENABLE_MOTION } from './motion/config.js';
-import { useReducedMotionSafe, useEdgeBack } from './motion/hooks.js';
+import { useReducedMotionSafe, useEdgeBack, useHaptic } from './motion/hooks.js';
 import HomePage from './pages/HomePage.jsx';
 import FishingIndexPage from './pages/FishingIndexPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
@@ -24,6 +24,7 @@ const TABS = [
 
 export default function App() {
   const reduce = useReducedMotionSafe();
+  const vibrate = useHaptic();
   const layerMotion = ENABLE_MOTION.layer && !reduce;
   const [tab, setTab] = useState('home');
   // 已访问过的 Tab 保持挂载（CSS 隐藏而非卸载），切回时状态与滚动位置不丢
@@ -35,6 +36,7 @@ export default function App() {
   const { user } = useAuth();
 
   const goTab = (key) => {
+    if (key !== tab) vibrate(6);
     setTab(key);
     setVisited((v) => (v.includes(key) ? v : [...v, key]));
   };
@@ -136,6 +138,13 @@ export default function App() {
               <Icon name={t.icon} size={21} filled={tab === t.key} />
             </motion.span>
             <span>{t.label}</span>
+            {tab === t.key && (
+              <motion.span
+                layoutId="tab-indicator"
+                className="tab-ind"
+                transition={reduce ? { duration: 0 } : SPRING.ui}
+              />
+            )}
           </button>
         ))}
       </nav>

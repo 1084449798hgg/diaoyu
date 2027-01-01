@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { api, todayStr } from '../api.js';
 import { useToast, useLocation } from '../store.jsx';
-import { Sheet, Spinner } from '../components/ui.jsx';
+import { Sheet, Spinner, AnimatedNumber } from '../components/ui.jsx';
 import Icon from '../components/icons.jsx';
 import FishArt from '../components/fishArt.jsx';
 import { resolveFishImage, FISH_ATLAS } from '../fishAtlas.js';
@@ -377,7 +377,7 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
         </div>
 
         <div className="hx-score">
-          <div className="hx-score-num">{score}<span>/100</span></div>
+          <div className="hx-score-num"><AnimatedNumber value={score} /><span>/100</span></div>
           <div className="hx-score-side">
             <div className="hx-level"><i className="hx-level-dot" />{scoreTitle(score)}</div>
             <div className="hx-score-sub">城市实时{methodCfg.label}指数 · {hasGps && !manualSpotId && region
