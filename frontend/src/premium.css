@@ -89,9 +89,9 @@
 [data-theme='dark'] .page .notice-item,
 [data-theme='dark'] .page .card { background: var(--surface); color: var(--ink); border-color: var(--hair); }
 [data-theme='dark'] .page .spot-fee { background: #4a3418; color: #ffce8a; }
-/* TabBar：深色玻璃 */
+/* TabBar：深色实色底（半透明会让滚动内容透出与标签产生叠影） */
 [data-theme='dark'] .tabbar {
-  background: rgba(24, 33, 28, .86);
+  background: #18211c;
   border-top-color: var(--hair);
   box-shadow: 0 -1px 0 rgba(255,255,255,.04), 0 -12px 30px rgba(0,0,0,.3);
 }
@@ -168,7 +168,7 @@ body {
 
 /* ---------- 底部导航：白底 / 选中墨黑 / 黄绿细线 ---------- */
 .tabbar {
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--surface);
   backdrop-filter: blur(20px) saturate(1.4);
   border-top: 1px solid var(--hair);
   box-shadow: 0 -1px 0 rgba(13, 26, 21, 0.03), 0 -12px 30px rgba(13, 26, 21, 0.05);
@@ -813,9 +813,9 @@ body {
 
 /* ---------- 5. 控件层材质（亮顶边 = 光线打在材质上） ---------- */
 .tabbar {
-  /* 底栏是固定边界而非浮动栏：用近实色避免下方内容透过造成文字叠影，
+  /* 底栏是固定边界而非浮动栏：用不透明实色彻底杜绝滚动内容透过造成文字叠影，
      材质厚度仍由 blur + 亮顶边表达（HIG 控件层材质） */
-  background: rgba(255, 255, 255, .95);
+  background: var(--surface);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-top: 1px solid rgba(255, 255, 255, .6);
@@ -917,7 +917,7 @@ body {
   body { background: #141a16; }
   .phone-frame { box-shadow: 0 30px 90px rgba(0, 0, 0, .55); }
   .tabbar {
-    background: rgba(30, 36, 31, .94);
+    background: #1e241f;
     border-top-color: rgba(255, 255, 255, .12);
   }
   .tabbar-item { color: #9aa69e; }
@@ -1438,4 +1438,22 @@ button, a, [role='button'] {
   .chip:active, .p-pill:active, .hx-method-item:active,
   .hx-quick-ico:active, .cm-seg-btn:active, .more-row:active,
   .p-btn:active, .btn:active { transform: none !important; }
+}
+
+/* ---------- 12. 超窄屏（折叠外屏 ≤340px）防溢出 ----------
+   仅影响极窄视口；≥360px 主流机型排版与交互完全不变。 */
+@media (max-width: 340px) {
+  .cm-quickbar {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .cm-quickbar button { min-width: 0; padding: 0; }
+  .cm-quickbar button > span:first-child { width: 30px; height: 30px; }
+  .wx-head .hx-icon-btn { flex-shrink: 0; width: 28px; height: 28px; min-width: 0; padding: 0; }
+  .wx-head .hx-icon-btn svg { width: 14px; height: 14px; }
+  .wx-title { font-size: 22px; }
+  .wx-title em { display: block; margin-top: 3px; }
+  .wx-locline { flex-wrap: wrap; row-gap: 2px; }
+  /* 四环 64px 在 280px 屏放不下，改两行两列 */
+  .wx-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
 }

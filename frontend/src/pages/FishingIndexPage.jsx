@@ -184,7 +184,7 @@ export default function FishingIndexPage({ onNavigateToMap, onOpenReasoning }) {
       {/* 头部 */}
       <div className="wx-head">
         <div style={{ display: 'flex', alignItems: 'flex-start' }}>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div className="wx-title">钓鱼天气<em>{weekdayEn()} · {dateEn()}</em></div>
             <div className="wx-locline">
               <Icon name="pin" size={11} />

@@ -299,7 +299,7 @@ textarea.input { resize: none; min-height: 88px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ============ 图表容器 ============ */
-.chart { width: 100%; height: 190px; }
+.chart { width: 100%; height: 210px; }
 .chart-tall { height: 230px; }
 
 /* ============ 滚动横滑 ============ */

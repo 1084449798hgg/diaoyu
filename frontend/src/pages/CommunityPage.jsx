@@ -169,7 +169,7 @@ export default function CommunityPage({ filter, onClearFilter, onPublish, onNavi
       </div>
 
       {/* 快捷入口：细图标条 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', margin: '16px 2px 4px' }}>
+      <div className="cm-quickbar" style={{ display: 'flex', justifyContent: 'space-between', margin: '16px 2px 4px' }}>
         {QUICK_ACTIONS.map((a) => (
           <button key={a.key} onClick={() => quickAction(a)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 38, height: 38, borderRadius: 999, background: 'var(--surface)', border: '1px solid var(--hair)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-2)', boxShadow: '0 2px 8px rgba(13,26,21,.04)' }}>

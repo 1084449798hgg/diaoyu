@@ -136,7 +136,7 @@ export function PressureChart({ trend }) {
         ]]
       : [];
     chart.setOption({
-      grid: { left: 40, right: 14, top: 26, bottom: 20 },
+      grid: { left: 40, right: 28, top: 26, bottom: 22 },
       tooltip: {
         ...TOOLTIP,
         trigger: 'axis',
@@ -145,7 +145,12 @@ export function PressureChart({ trend }) {
       xAxis: {
         type: 'category', data: labels, boundaryGap: false,
         axisLine: { lineStyle: { color: HAIR } },
-        axisLabel: { color: MUTED, fontSize: 8.5, interval: 7 },
+        // 短时刻刻度：24 点每 6 小时一个，避免「昨天/今天 HH:00」互相挤压；
+        // 昨天/今天语义由 markArea 底色与 tooltip 完整文案表达
+        axisLabel: {
+          color: MUTED, fontSize: 9, interval: 5,
+          formatter: (_, i) => `${String(trend[i].hour).padStart(2, '0')}:00`,
+        },
         axisTick: { show: false },
       },
       yAxis: {
@@ -165,9 +170,10 @@ export function PressureChart({ trend }) {
         markArea: { silent: true, data: markArea },
         markLine: {
           silent: true, symbol: 'none',
+          // 参考线文字交给左侧 y 轴刻度表达，避免右端标签溢出卡片被裁切
           data: [
-            { yAxis: 1020, lineStyle: { color: 'rgba(168,130,60,0.4)', type: 'dashed' }, label: { color: MUTED, fontSize: 8.5, formatter: '1020' } },
-            { yAxis: 1000, lineStyle: { color: 'rgba(168,130,60,0.4)', type: 'dashed' }, label: { color: MUTED, fontSize: 8.5, formatter: '1000' } },
+            { yAxis: 1020, lineStyle: { color: 'rgba(168,130,60,0.4)', type: 'dashed' }, label: { show: false } },
+            { yAxis: 1000, lineStyle: { color: 'rgba(168,130,60,0.4)', type: 'dashed' }, label: { show: false } },
           ],
         },
       }],
