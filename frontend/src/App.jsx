@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from './store.jsx';
 import { SPRING, MOTION_VARIANTS, ENABLE_MOTION } from './motion/config.js';
 import { useReducedMotionSafe, useEdgeBack, useHaptic } from './motion/hooks.js';
+import { playWaterSplash, unlockWaterSound } from './utils/waterSound.js';
 import HomePage from './pages/HomePage.jsx';
 import FishingIndexPage from './pages/FishingIndexPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
@@ -36,7 +37,10 @@ export default function App() {
   const { user } = useAuth();
 
   const goTab = (key) => {
-    if (key !== tab) vibrate(6);
+    if (key !== tab) {
+      vibrate(6);
+      playWaterSplash();
+    }
     setTab(key);
     setVisited((v) => (v.includes(key) ? v : [...v, key]));
   };
@@ -120,7 +124,7 @@ export default function App() {
         </button>
       )}
 
-      <nav className="tabbar" aria-label="主导航">
+      <nav className="tabbar" aria-label="主导航" onPointerDown={unlockWaterSound}>
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -200,6 +204,7 @@ function LoginScreen() {
   const [err, setErr] = useState('');
 
   async function submit() {
+    unlockWaterSound(); // 登录点击即解锁 AudioContext，保证后续切 Tab 立即出声
     setErr('');
     setLoading(true);
     try {
