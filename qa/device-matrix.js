@@ -43,6 +43,11 @@ async function openWithLogin(browser, dev, errors) {
     reducedMotion: dev.reducedMotion || 'no-preference',
   });
   await ctx.setGeolocation({ longitude: 113.264, latitude: 23.129 }); // 广州越秀
+  // 本沙箱的 Playwright WebKit 构建缺 GStreamer 解码后端，任何 <video> 加载媒体都会崩溃；
+  // 真机 iOS Safari 支持 H.264，故仅在此测试容器走静态背景降级路径（Chromium 仍实测视频播放）。
+  if (dev.engine === 'webkit') {
+    await ctx.addInitScript(() => { window.__FA_DISABLE_VIDEO__ = true; });
+  }
   if (dev.fontScale) {
     await ctx.addInitScript((s) => {
       localStorage.setItem('fa_font_scale', s);

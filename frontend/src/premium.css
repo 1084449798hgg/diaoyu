@@ -238,18 +238,25 @@ body {
   background: linear-gradient(168deg, #16342a 0%, #0d1a15 52%, #0a1411 100%);
   color: #fff;
 }
-/* 钓法场景背景图：--hero-img 由 HomePage 按 method 注入。
-   两层深色蒙层与图片同属一层，交叉淡入时不会出现亮度跳变；左上文字区对比度优先。 */
+/* 钓法场景背景图/视频：--hero-img 由 HomePage 按 method 注入。
+   中等强度深色蒙层与素材同层淡入：既让湖光山色清晰可见，又保证白字可读。 */
 .hx-hero > .hx-hero-bg {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background-image:
-    linear-gradient(180deg, rgba(5,18,14,.9) 0%, rgba(6,22,17,.76) 34%, rgba(6,20,16,.82) 68%, rgba(8,18,15,.96) 100%),
-    linear-gradient(90deg, rgba(5,18,14,.52) 0%, rgba(5,18,14,.16) 54%, transparent 100%),
-    var(--hero-img);
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background-image: var(--hero-img);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   will-change: opacity, transform;
+}
+.hx-hero > .hx-hero-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5,18,14,.64) 0%, rgba(6,22,17,.36) 34%, rgba(6,20,16,.48) 68%, rgba(8,18,15,.78) 100%),
+    linear-gradient(90deg, rgba(5,18,14,.34) 0%, rgba(5,18,14,.08) 52%, transparent 100%);
+}
+.hx-hero-video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
 }
 .hx-hero > .hx-hero-veil {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
@@ -267,7 +274,7 @@ body {
 .hx-top { display: flex; align-items: flex-start; gap: 10px; }
 .hx-brand { font-family: var(--font-cursive); font-size: 34px; font-weight: 400; letter-spacing: .04em; line-height: 1; }
 .hx-brand sup { font-family: var(--font-sans); font-size: 8px; letter-spacing: .18em; color: rgba(216,248,79,.9); vertical-align: super; margin-left: 5px; font-weight: 700; }
-.hx-loc { display: flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 11px; color: rgba(255,255,255,.58); letter-spacing: .02em; }
+.hx-loc { display: flex; align-items: center; gap: 5px; margin-top: 7px; font-size: 11px; color: rgba(255,255,255,.72); letter-spacing: .02em; text-shadow: 0 1px 6px rgba(4,14,11,.7); }
 .hx-icon-btn {
   width: 36px; height: 36px; border-radius: 999px; display: flex; align-items: center; justify-content: center;
   background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #fff; backdrop-filter: blur(6px);
@@ -291,16 +298,17 @@ body {
 .hx-score-side { padding-bottom: 6px; }
 .hx-level { display: inline-flex; align-items: center; gap: 5px; font-size: 19px; font-weight: 900; color: var(--lime); letter-spacing: .06em; font-family: var(--font-serif); }
 .hx-level-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--lime); box-shadow: 0 0 0 3px rgba(216,248,79,.18); }
-.hx-score-sub { font-size: 9.5px; color: rgba(255,255,255,.42); margin-top: 5px; letter-spacing: .04em; }
+.hx-score-sub { font-size: 9.5px; color: rgba(255,255,255,.62); margin-top: 5px; letter-spacing: .04em; text-shadow: 0 1px 6px rgba(4,14,11,.75), 0 1px 2px rgba(4,14,11,.6); }
 .hx-advice {
-  font-size: 11.5px; line-height: 1.75; color: rgba(255,255,255,.66); margin: 13px 0 0;
+  font-size: 11.5px; line-height: 1.75; color: rgba(255,255,255,.78); margin: 13px 0 0;
   padding-left: 11px; border-left: 2px solid rgba(216,248,79,.45);
+  text-shadow: 0 1px 7px rgba(4,14,11,.8), 0 1px 2px rgba(4,14,11,.6);
 }
 .hx-golden { margin-top: 15px; }
 /* 标题行：GOLDEN 与 15天按钮两端锚定，不再和胶囊抢宽度 */
 .hx-golden-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-.hx-golden-label { font-size: 9px; font-weight: 800; letter-spacing: .14em; color: rgba(255,255,255,.45); }
-.hx-golden-label em { font-style: normal; font-family: var(--font-sans); font-size: 9px; font-weight: 600; letter-spacing: .04em; color: rgba(255,255,255,.34); margin-left: 6px; }
+.hx-golden-label { font-size: 9px; font-weight: 800; letter-spacing: .14em; color: rgba(255,255,255,.68); text-shadow: 0 1px 6px rgba(4,14,11,.8); }
+.hx-golden-label em { font-style: normal; font-family: var(--font-sans); font-size: 9px; font-weight: 600; letter-spacing: .04em; color: rgba(255,255,255,.58); margin-left: 6px; }
 /* 胶囊独占整行：grid 等分列，三个窗口一行排齐，不掉落、不参差；窗口过多时优雅换行 */
 .hx-golden-pills { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
 .hx-golden-pill {
@@ -308,7 +316,7 @@ body {
   font-family: var(--font-num); font-size: 11.5px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap;
   background: var(--lime); color: var(--forest);
 }
-.hx-vip-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.72); padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); white-space: nowrap; }
+.hx-vip-mini { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.88); padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(6,20,16,.4); white-space: nowrap; text-shadow: 0 1px 4px rgba(4,14,11,.6); }
 
 /* 面板（上滑覆盖 hero） */
 .hx-panel { margin: -46px 0 0; position: relative; z-index: 3; }

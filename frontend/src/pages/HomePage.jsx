@@ -31,6 +31,11 @@ const HERO_BG = {
   pond: '/hero/pond.webp',             // 黑坑钓场 · 钓场
 };
 
+/** 已有动态背景的钓法（无水印、无音轨、静音循环；无视频时沿用静态图） */
+const HERO_VIDEO = {
+  freshwater: '/hero/freshwater.mp4', // 台钓 · 薄雾流动 / 浮漂微澜
+};
+
 function scoreTitle(score) {
   if (score >= 78) return '极佳';
   if (score >= 68) return '良好';
@@ -362,7 +367,7 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
     <div className="page hx-home">
       {/* ---------- Hero ---------- */}
       <div className="hx-hero">
-        {/* 背景图随顶部钓法 type 切换，交叉淡入；不改任何既有交互 */}
+        {/* 背景随顶部钓法 type 切换，交叉淡入；有视频的钓法播放无水印动态背景，其余用静态图 */}
         <AnimatePresence initial={false}>
           <motion.div
             key={method}
@@ -373,7 +378,11 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
             exit={{ opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.62, ease: [0.22, 1, 0.36, 1] }}
             aria-hidden="true"
-          />
+          >
+            {!reduce && HERO_VIDEO[method] && (
+              <HeroVideo src={HERO_VIDEO[method]} poster={HERO_BG[method]} />
+            )}
+          </motion.div>
         </AnimatePresence>
         <div className="hx-hero-veil" aria-hidden="true" />
 
@@ -650,6 +659,39 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
         </div>
       </Sheet>
     </div>
+  );
+}
+
+/** 静音循环动态背景：显式设置 muted 保证 iOS Safari 允许自动播放；后台时暂停省电。
+ *  解码失败或测试环境无视频后端时自动回退到底层静态图，绝不影响首屏。 */
+function HeroVideo({ src, poster }) {
+  const ref = useRef(null);
+  const [failed, setFailed] = useState(() => !!window.__FA_DISABLE_VIDEO__);
+  useEffect(() => {
+    if (failed) return;
+    const v = ref.current;
+    if (!v) return;
+    v.muted = true;
+    const play = () => { v.play().catch(() => {}); };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') play();
+      else v.pause();
+    };
+    play();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [src, failed]);
+  if (failed) return null;
+  return (
+    <video
+      ref={ref}
+      className="hx-hero-video"
+      src={src}
+      poster={poster}
+      autoPlay muted loop playsInline preload="auto"
+      onError={() => setFailed(true)}
+      aria-hidden="true"
+    />
   );
 }
 
