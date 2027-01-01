@@ -7,7 +7,7 @@ const { chromium, webkit } = require('playwright');
  *  可选：ONLY=fold-280,iphone-13-dark node qa/device-matrix.js
  *  产物：qa/shots/*.png + qa/matrix-result.json
  */
-const URL = fs.readFileSync(path.join(__dirname, '..', 'current-url.txt'), 'utf8').trim();
+const URL = process.env.BASE_URL || fs.readFileSync(path.join(__dirname, '..', 'current-url.txt'), 'utf8').trim();
 const OUT = path.join(__dirname, 'shots');
 fs.mkdirSync(OUT, { recursive: true });
 

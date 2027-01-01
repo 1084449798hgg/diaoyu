@@ -26,3 +26,7 @@ core
 core.*
 *.core
 current-url.txt
+
+# 本地验收产物
+qa/matrix-result.json
+qa/shots/

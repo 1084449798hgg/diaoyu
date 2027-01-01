@@ -683,6 +683,27 @@ body {
 .mp-stat span { font-size: 7.5px; letter-spacing: .16em; color: var(--ink-3); font-weight: 700; margin-top: 4px; display: block; }
 .mp-stat i { display: block; width: 12px; height: 2.5px; border-radius: 2px; background: var(--lime-deep); margin: 5px auto 0; }
 
+/* 导航弹窗：起点状态 / 推荐徽章 / 坐标兜底 */
+.mp-nav-origin {
+  display: flex; align-items: center; gap: 7px; padding: 9px 11px; margin-bottom: 12px;
+  border-radius: 12px; font-size: 10.5px; font-weight: 600; line-height: 1.45;
+  background: var(--orange-soft, #fff3e6); color: #a35200;
+}
+.mp-nav-origin.ok { background: var(--lime-soft, #f0f9d8); color: #3c6322; }
+.mp-nav-origin i { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent); }
+.mp-nav-badge {
+  font-style: normal; font-size: 8.5px; font-weight: 800; letter-spacing: .04em;
+  padding: 2px 6px; border-radius: 999px; background: var(--lime); color: var(--forest);
+}
+.mp-nav-copy {
+  width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 11px; font-weight: 700; color: var(--ink-2);
+  background: var(--surface-2); border: 1px solid var(--hair);
+}
+[data-theme='dark'] .mp-nav-origin:not(.ok) { background: rgba(168, 110, 40, .18); color: #f0bc7a; }
+[data-theme='dark'] .mp-nav-origin.ok { background: rgba(126, 168, 60, .18); color: #c7e68c; }
+
 /* ===================== 通用覆盖 ===================== */
 .sheet { background: var(--surface); border-radius: 26px 26px 0 0; border-top: none; box-shadow: 0 -16px 50px rgba(13,26,21,.18); padding: 8px 18px 26px; }
 .sheet-handle { background: var(--hair-2); width: 36px; }

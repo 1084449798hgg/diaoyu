@@ -1,20 +1,21 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../api.js';
-import { useAuth, useToast } from '../store.jsx';
-import { ReliabilityBadge, Sheet, Spinner, Empty } from '../components/ui.jsx';
+import { useAuth, useToast, useLocation } from '../store.jsx';
+import { ReliabilityBadge, Sheet, Spinner, Empty, Segmented } from '../components/ui.jsx';
 import Icon from '../components/icons.jsx';
-import { wgs84ToGcj02, wgs84ToBd09 } from '../utils/geo.js';
+import { NAV_PROVIDERS, providersForPlatform, buildNavUrl, haversineKm, openNavUrl, copyText } from '../utils/nav.js';
 
-/* 演示水域边界：杭州 · 千岛湖 */
-const BOUNDS = { lngMin: 118.95, lngMax: 119.25, latMin: 29.43, latMax: 29.67 };
+/* 以当前地区为中心的相对投影：任何经纬度都落在画布内，保持同一视觉比例尺 */
 const W = 430;
 const H = 930;
 const USER = { lng: 119.05, lat: 29.6 };
+const PX_PER_LNG = W / 0.30; // 0.30° ≈ 430px
+const PX_PER_LAT = H / 0.24;
 
-function project(lng, lat) {
+function project(lng, lat, center) {
   return [
-    ((lng - BOUNDS.lngMin) / (BOUNDS.lngMax - BOUNDS.lngMin)) * W,
-    ((BOUNDS.latMax - lat) / (BOUNDS.latMax - BOUNDS.latMin)) * H,
+    W / 2 + (Number(lng) - center.lng) * PX_PER_LNG,
+    H / 2 - (Number(lat) - center.lat) * PX_PER_LAT,
   ];
 }
 
@@ -28,6 +29,7 @@ function markerColor(s) {
 export default function MapPage({ onNavigateToCommunity }) {
   const showToast = useToast();
   const { user } = useAuth();
+  const { loc } = useLocation();
   const [spots, setSpots] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -44,17 +46,38 @@ export default function MapPage({ onNavigateToCommunity }) {
   const [userLoc, setUserLoc] = useState(USER);
   const [locStatus, setLocStatus] = useState('idle');
   const [navSpot, setNavSpot] = useState(null);
+  const [navMode, setNavMode] = useState('drive');
+  const navProviders = React.useMemo(() => providersForPlatform(), []);
   const dragRef = useRef(null);
   const longPressRef = useRef(null);
   const suppressClickRef = useRef(false);
 
+  // 地图中心跟随全站真实坐标（首页 GPS / 切城市），否则用本页 GPS，最后兜底演示水域
+  const mapCenter = React.useMemo(() => {
+    if (loc.lng != null && loc.lat != null) return { lng: loc.lng, lat: loc.lat };
+    return locStatus === 'ok' ? userLoc : USER;
+  }, [loc.lng, loc.lat, locStatus, userLoc]);
+  const showLake = Math.abs(mapCenter.lng - 119.05) < 0.2 && Math.abs(mapCenter.lat - 29.6) < 0.2;
+  const spotsReqRef = useRef(0);
+  const openDetail = useCallback(async (spot) => {
+    setSelected(spot);
+    setDetail(null);
+    try {
+      setDetail(await api.spot(spot.id));
+    } catch { /* 详情失败不影响基础信息 */ }
+  }, []);
+
+  // 统一按当前中心拉取附近钓点；序号校验避免并发响应把新地区覆盖回旧地区
   useEffect(() => {
+    let alive = true;
+    const seq = ++spotsReqRef.current;
     (async () => {
       try {
         const [spotsData, statsData] = await Promise.all([
-          api.spots({ lng: USER.lng, lat: USER.lat, radius: 40000 }),
+          api.spots({ lng: mapCenter.lng, lat: mapCenter.lat, radius: 40000 }),
           api.spotStats().catch(() => null),
         ]);
+        if (!alive || seq !== spotsReqRef.current) return;
         setSpots(spotsData.spots);
         setStats(statsData);
         const focus = window.__pendingSpotFocus;
@@ -64,28 +87,22 @@ export default function MapPage({ onNavigateToCommunity }) {
           window.__pendingSpotFocus = null;
         }
       } catch (e) {
-        showToast(e.message, 'error');
+        if (alive && seq === spotsReqRef.current) showToast(e.message, 'error');
       } finally {
-        setLoading(false);
+        if (alive && seq === spotsReqRef.current) setLoading(false);
       }
     })();
-  }, [showToast]);
+    return () => { alive = false; };
+  }, [mapCenter.lng, mapCenter.lat, showToast, openDetail]);
 
-  // 获取手机当前位置（GPS / WGS-84）：成功则刷新附近钓点距离，失败回退默认坐标
+  // 获取手机当前位置（GPS / WGS-84）：只更新真实起点与定位状态，钓点由上面的 effect 统一拉取
   useEffect(() => {
     if (!('geolocation' in navigator)) { setLocStatus('unsupported'); return; }
     setLocStatus('loading');
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const ll = { lng: pos.coords.longitude, lat: pos.coords.latitude };
-        setUserLoc(ll); setLocStatus('ok');
-        try {
-          const [sd, st] = await Promise.all([
-            api.spots({ lng: ll.lng, lat: ll.lat, radius: 40000 }),
-            api.spotStats().catch(() => null),
-          ]);
-          setSpots(sd.spots); setStats(st);
-        } catch (_) { /* 保留初始结果 */ }
+      (pos) => {
+        setUserLoc({ lng: pos.coords.longitude, lat: pos.coords.latitude });
+        setLocStatus('ok');
       },
       (err) => { setLocStatus(err?.code === 1 ? 'denied' : 'error'); },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
@@ -95,14 +112,6 @@ export default function MapPage({ onNavigateToCommunity }) {
   useEffect(() => {
     const t = setTimeout(() => setHint(false), 4200);
     return () => clearTimeout(t);
-  }, []);
-
-  const openDetail = useCallback(async (spot) => {
-    setSelected(spot);
-    setDetail(null);
-    try {
-      setDetail(await api.spot(spot.id));
-    } catch { /* 详情失败不影响基础信息 */ }
   }, []);
 
   // Tab 保活后地图可能已挂载，从其它页带钓点跳转时用事件触发聚焦
@@ -156,7 +165,7 @@ export default function MapPage({ onNavigateToCommunity }) {
     const grid = {};
     const cell = 110 / scale;
     for (const s of filtered) {
-      const [x, y] = project(s.lng, s.lat);
+      const [x, y] = project(s.lng, s.lat, mapCenter);
       const key = `${Math.floor(x / cell)}_${Math.floor(y / cell)}`;
       if (!grid[key]) grid[key] = { type: 'cluster', x: 0, y: 0, spots: [] };
       grid[key].spots.push(s);
@@ -166,53 +175,71 @@ export default function MapPage({ onNavigateToCommunity }) {
     return Object.values(grid).map((c) =>
       c.spots.length === 1 ? { type: 'single', spot: c.spots[0] } : { ...c, x: c.x / c.spots.length, y: c.y / c.spots.length }
     );
-  }, [filtered, scale]);
+  }, [filtered, scale, mapCenter]);
 
-  // —— 导航：起点=当前定位，终点=钓点，按目标地图坐标系转换后唤起对应 App ——
-  const NAV_ITEMS = [
-    { key: 'amap', name: '高德地图', desc: '驾车导航 · 实时路况', color: '#1B9CFF' },
-    { key: 'baidu', name: '百度地图', desc: '驾车导航 · 智能路线', color: '#2932E1' },
-    { key: 'tencent', name: '腾讯地图', desc: '驾车导航 · 精准到达', color: '#12B7F5' },
-  ];
-  function conv(lng, lat, provider) {
-    return provider === 'baidu' ? wgs84ToBd09(lng, lat) : wgs84ToGcj02(lng, lat);
-  }
-  function buildNavUrl(spot, provider) {
-    const f = conv(userLoc.lng, userLoc.lat, provider);
-    const t = conv(Number(spot.lng), Number(spot.lat), provider);
-    const enc = encodeURIComponent;
-    if (provider === 'amap') {
-      return `https://uri.amap.com/navigation?from=${f.lng},${f.lat},${enc('我的位置')}&to=${t.lng},${t.lat},${enc(spot.name)}&mode=car&policy=1&src=fishing&coordinate=gaode&callnative=1`;
+  // —— 导航：真实 GPS 起点优先；无定位时不传假起点，交由目标地图 App 自动定位 ——
+  // 起点优先级：本页实时 GPS > 全局真实坐标（首页定位/切城市）> null（地图自定位）
+  const navOrigin = locStatus === 'ok'
+    ? userLoc
+    : (loc.lng != null && loc.lat != null ? { lng: loc.lng, lat: loc.lat } : null);
+
+  function refreshGps({ silent = false, toast = false } = {}) {
+    if (!('geolocation' in navigator)) {
+      setLocStatus('unsupported');
+      return Promise.resolve(false);
     }
-    if (provider === 'baidu') {
-      // 百度：坐标格式 lat,lng；coord_type=bd09ll
-      return `https://api.map.baidu.com/direction?origin=${f.lat},${f.lng}&destination=${t.lat},${t.lng}&mode=driving&region=${enc(spot.city || '杭州')}&output=html&coord_type=bd09ll&src=fishing`;
-    }
-    // 腾讯：坐标格式 lat,lng（GCJ-02），需 referer
-    return `https://apis.map.qq.com/uri/v1/routeplan?type=drive&from=${enc('我的位置')}&fromcoord=${f.lat},${f.lng}&to=${enc(spot.name)}&tocoord=${t.lat},${t.lng}&referer=fishingapp`;
+    if (!silent) setLocStatus('loading');
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const ll = { lng: pos.coords.longitude, lat: pos.coords.latitude };
+          setUserLoc(ll);
+          setLocStatus('ok');
+          if (toast) showToast('已定位到当前位置', 'success');
+          resolve(true);
+        },
+        (err) => {
+          setLocStatus(err?.code === 1 ? 'denied' : 'error');
+          if (toast) showToast('定位失败，导航将由地图 App 自动定位', 'error');
+          resolve(false);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: silent ? 60000 : 0 }
+      );
+    });
   }
+
+  function openNav(spot) {
+    setNavSpot(spot);
+    // 打开导航弹窗时静默补一次定位，避免用旧坐标或假起点
+    if (locStatus !== 'ok') refreshGps({ silent: true });
+  }
+
   function goNav(provider) {
-    const spot = navSpot; if (!spot) return;
-    const item = NAV_ITEMS.find((x) => x.key === provider);
-    showToast(`正在调起${item?.name || '地图'}…`, 'success');
+    const spot = navSpot;
+    if (!spot) return;
+    const item = NAV_PROVIDERS.find((x) => x.key === provider);
+    const url = buildNavUrl(spot, navOrigin, provider, navMode);
     setNavSpot(null);
-    window.location.href = buildNavUrl(spot, provider);
+    const ok = openNavUrl(url);
+    if (!ok) {
+      showToast('无法唤起外部地图，请复制坐标后粘贴到地图 App', 'error');
+      return;
+    }
+    showToast(`已在新窗口打开${item?.name || '地图'}${navOrigin ? '' : '（起点由地图自动定位）'}`, 'success');
   }
-  function openNav(spot) { setNavSpot(spot); }
+
+  async function copySpotCoord() {
+    const spot = navSpot;
+    if (!spot) return;
+    const text = `${spot.name} ${Number(spot.lat).toFixed(6)},${Number(spot.lng).toFixed(6)}`;
+    const ok = await copyText(text);
+    showToast(ok ? '已复制钓点坐标，可粘贴到地图搜索' : '复制失败，请手动记录经纬度', ok ? 'success' : 'error');
+  }
+
   function locateMe() {
-    if (!('geolocation' in navigator)) { showToast('当前环境不支持定位', 'error'); return; }
-    setLocStatus('loading');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const ll = { lng: pos.coords.longitude, lat: pos.coords.latitude };
-        setUserLoc(ll); setLocStatus('ok');
-        api.spots({ lng: ll.lng, lat: ll.lat, radius: 40000 }).then((d) => setSpots(d.spots)).catch(() => {});
-        showToast('已定位到当前位置', 'success');
-      },
-      (err) => { setLocStatus(err?.code === 1 ? 'denied' : 'error'); showToast('定位失败，已使用默认位置', 'error'); },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
-    setScale(1); setOffset({ x: 0, y: 0 });
+    setScale(1);
+    setOffset({ x: 0, y: 0 });
+    refreshGps({ toast: true });
   }
 
   async function reportSpot(spot) {
@@ -223,7 +250,7 @@ export default function MapPage({ onNavigateToCommunity }) {
     } catch (e) { showToast(e.message, 'error'); }
   }
 
-  const [ux, uy] = project(userLoc.lng, userLoc.lat);
+  const [ux, uy] = project(userLoc.lng, userLoc.lat, mapCenter);
 
   return (
     <div style={{ position: 'relative', flex: 1, overflow: 'hidden', background: satellite ? '#07160f' : '#0b1512' }}>
@@ -268,8 +295,8 @@ export default function MapPage({ onNavigateToCommunity }) {
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <g transform={`translate(${W / 2 + offset.x} ${H / 2 + offset.y + 26}) scale(${scale}) translate(${-W / 2} ${-H / 2})`}>
-            <LakeShapes satellite={satellite} />
+          <g transform={`translate(${W / 2 + offset.x} ${H / 2 + offset.y}) scale(${scale}) translate(${-W / 2} ${-H / 2})`}>
+            <LakeShapes satellite={satellite} showLake={showLake} />
 
             {/* 用户定位 */}
             <g transform={`translate(${ux} ${uy})`}>
@@ -281,7 +308,7 @@ export default function MapPage({ onNavigateToCommunity }) {
             {/* markers */}
             {clusters.map((c, i) =>
               c.type === 'single' ? (
-                <g key={c.spot.id} transform={`translate(${project(c.spot.lng, c.spot.lat)[0]} ${project(c.spot.lng, c.spot.lat)[1]})`}
+                <g key={c.spot.id} transform={`translate(${project(c.spot.lng, c.spot.lat, mapCenter)[0]} ${project(c.spot.lng, c.spot.lat, mapCenter)[1]})`}
                   style={{ cursor: 'pointer' }} onClick={() => onMarkerClick(c.spot)}>
                   <ellipse cx="0" cy="2" rx="9" ry="3.4" fill="rgba(0,0,0,.32)" />
                   <path
@@ -401,7 +428,7 @@ export default function MapPage({ onNavigateToCommunity }) {
 
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="p-btn p-btn-dark" style={{ flex: 1 }} onClick={() => { setSelected(null); openNav(selected); }}>
-                <Icon name="locate" size={14} /> 导航前往
+                <Icon name="navigation" size={14} /> 导航前往
               </button>
               {!selected.banned && (
                 <button className="p-btn p-btn-ghost" style={{ flex: 1 }}
@@ -436,33 +463,60 @@ export default function MapPage({ onNavigateToCommunity }) {
         )}
       </Sheet>
 
-      {/* 导航选择：高德 / 百度 / 腾讯 */}
+      {/* 导航选择：按系统推荐地图应用，新窗口唤起不离开 App */}
       <Sheet open={!!navSpot} onClose={() => setNavSpot(null)}>
-        {navSpot && (
-          <div>
-            <h2 style={{ margin: '0 0 2px', fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 900, letterSpacing: '.04em' }}>导航前往</h2>
-            <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 14 }}>
-              {navSpot.name} · {navSpot.distance != null ? (navSpot.distance / 1000).toFixed(1) + 'km' : '附近'}
-              {locStatus === 'ok' ? ' · 已用当前定位' : ' · 默认起点'}
+        {navSpot && (() => {
+          const target = { lng: Number(navSpot.lng), lat: Number(navSpot.lat) };
+          const km = navOrigin ? haversineKm(navOrigin, target) : null;
+          return (
+            <div>
+              <h2 style={{ margin: '0 0 2px', fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 900, letterSpacing: '.04em' }}>导航前往</h2>
+              <div style={{ fontSize: 11, color: 'var(--ink-3)', marginBottom: 10 }}>
+                {navSpot.name} · {km != null ? `直线 ${km.toFixed(1)}km` : (navSpot.distance != null ? `约 ${(navSpot.distance / 1000).toFixed(1)}km` : '附近')}
+              </div>
+              <div className={`mp-nav-origin ${navOrigin ? 'ok' : ''}`}>
+                <i />
+                {navOrigin
+                  ? `起点已就绪 · ${locStatus === 'ok' ? '实时 GPS 定位' : (loc.label || '已选地区')}，终点坐标已按地图坐标系校准`
+                  : '未获取到定位 · 不会使用假起点，将由地图 App 自动读取当前位置'}
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <Segmented
+                  options={[{ value: 'drive', label: '驾车' }, { value: 'walk', label: '步行' }]}
+                  value={navMode}
+                  onChange={setNavMode}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                {navProviders.map((it, idx) => (
+                  <button key={it.key} onClick={() => goNav(it.key)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px', borderRadius: 16, background: 'var(--surface-2)', border: '1px solid var(--hair)', textAlign: 'left' }}>
+                    <span style={{ width: 38, height: 38, borderRadius: 12, flexShrink: 0, background: it.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: `0 6px 16px ${it.color}55` }}>
+                      <Icon name="navigation" size={18} strokeWidth={1.9} />
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <b style={{ fontSize: 13, fontWeight: 800 }}>{it.name}</b>
+                        {idx === 0 && <em className="mp-nav-badge">推荐</em>}
+                      </span>
+                      <span style={{ fontSize: 10, color: 'var(--ink-3)', display: 'block', marginTop: 2 }}>{it.desc} · {it.coord}</span>
+                    </span>
+                    <Icon name="right" size={15} strokeWidth={2} style={{ color: 'var(--ink-3)' }} />
+                  </button>
+                ))}
+              </div>
+
+              <button className="mp-nav-copy" onClick={copySpotCoord}>
+                <Icon name="locate" size={14} /> 复制钓点坐标（地图 App 搜索兜底）
+              </button>
+              <div style={{ marginTop: 10, fontSize: 9.5, color: 'var(--ink-3)', textAlign: 'center', lineHeight: 1.6 }}>
+                在新窗口打开地图，不会离开当前页面 · 出发前请核实路况与垂钓规定
+              </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {NAV_ITEMS.map((it) => (
-                <button key={it.key} onClick={() => goNav(it.key)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 13, width: '100%', padding: '14px 15px', borderRadius: 16, background: 'var(--surface-2)', border: '1px solid var(--hair)', textAlign: 'left' }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0, background: it.color, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: `0 6px 16px ${it.color}55` }}><Icon name="navigation" size={19} strokeWidth={1.9} /></span>
-                  <span style={{ flex: 1 }}>
-                    <b style={{ fontSize: 13.5, fontWeight: 800, display: 'block' }}>{it.name}</b>
-                    <span style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>{it.desc}</span>
-                  </span>
-                  <Icon name="right" size={16} strokeWidth={2} style={{ color: 'var(--ink-3)' }} />
-                </button>
-              ))}
-            </div>
-            <div style={{ marginTop: 14, fontSize: 10, color: 'var(--ink-3)', textAlign: 'center', lineHeight: 1.6 }}>
-              将以您的当前定位为起点，唤起对应地图 App 导航<br />（未授权定位时将使用默认起点）
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </Sheet>
 
       {/* 图层 */}
@@ -498,8 +552,8 @@ function InfoCell({ label, value }) {
   );
 }
 
-/** 水域底图（竖屏 430×930，深墨绿 + 青绿水域） */
-function LakeShapes({ satellite }) {
+/** 底图：演示水域显示千岛湖示意湖形；其它地区显示通用网格，避免张冠李戴 */
+function LakeShapes({ satellite, showLake = true }) {
   const water = satellite ? '#15492f' : '#12453a';
   const deep = satellite ? '#0f3a26' : '#0d3830';
   const edge = 'rgba(216,248,79,.2)';
@@ -507,31 +561,35 @@ function LakeShapes({ satellite }) {
     <g>
       <rect x="0" y="0" width={W} height={H} fill={satellite ? '#08170f' : '#0b1512'} />
 
-      {/* 主湖面 */}
-      <path
-        d="M245 196c58-10 104 26 108 96 4 78-26 148-92 168-62 19-108-14-116-88-8-72 22-164 100-176z"
-        fill={water} stroke={edge} strokeWidth="1.8"
-      />
-      {/* 湖心深水 */}
-      <path
-        d="M252 262c40-6 68 20 68 62 0 46-24 86-64 92-38 6-62-18-62-60 0-44 20-88 58-94z"
-        fill={deep} opacity=".75"
-      />
-      {/* 东南湖湾 */}
-      <path
-        d="M322 630c30-10 56 8 58 40 2 34-20 60-50 62-30 1-48-20-44-48 3-24 12-46 36-54z"
-        fill={water} stroke={edge} strokeWidth="1.4"
-      />
-      {/* 新安江 */}
-      <path d="M28 96c34 46 42 92 78 132 20 22 34 40 42 62" fill="none"
-        stroke={water} strokeWidth="13" strokeLinecap="round" opacity=".92" />
-      <path d="M28 96c34 46 42 92 78 132 20 22 34 40 42 62" fill="none"
-        stroke="rgba(150,220,200,.26)" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="5 10" />
-      {/* 汾口河湾 */}
-      <path d="M168 748c34 32 66 42 104 62" fill="none" stroke={water} strokeWidth="10" strokeLinecap="round" opacity=".9" />
-      {/* 黑坑池 */}
-      <rect x="316" y="322" width="40" height="30" rx="7" fill="#17564a" stroke={edge} strokeWidth="1.2" />
-      <rect x="140" y="560" width="44" height="32" rx="7" fill="#17564a" stroke={edge} strokeWidth="1.2" />
+      {showLake && (
+        <g>
+          {/* 主湖面 */}
+          <path
+            d="M245 196c58-10 104 26 108 96 4 78-26 148-92 168-62 19-108-14-116-88-8-72 22-164 100-176z"
+            fill={water} stroke={edge} strokeWidth="1.8"
+          />
+          {/* 湖心深水 */}
+          <path
+            d="M252 262c40-6 68 20 68 62 0 46-24 86-64 92-38 6-62-18-62-60 0-44 20-88 58-94z"
+            fill={deep} opacity=".75"
+          />
+          {/* 东南湖湾 */}
+          <path
+            d="M322 630c30-10 56 8 58 40 2 34-20 60-50 62-30 1-48-20-44-48 3-24 12-46 36-54z"
+            fill={water} stroke={edge} strokeWidth="1.4"
+          />
+          {/* 新安江 */}
+          <path d="M28 96c34 46 42 92 78 132 20 22 34 40 42 62" fill="none"
+            stroke={water} strokeWidth="13" strokeLinecap="round" opacity=".92" />
+          <path d="M28 96c34 46 42 92 78 132 20 22 34 40 42 62" fill="none"
+            stroke="rgba(150,220,200,.26)" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="5 10" />
+          {/* 汾口河湾 */}
+          <path d="M168 748c34 32 66 42 104 62" fill="none" stroke={water} strokeWidth="10" strokeLinecap="round" opacity=".9" />
+          {/* 黑坑池 */}
+          <rect x="316" y="322" width="40" height="30" rx="7" fill="#17564a" stroke={edge} strokeWidth="1.2" />
+          <rect x="140" y="560" width="44" height="32" rx="7" fill="#17564a" stroke={edge} strokeWidth="1.2" />
+        </g>
+      )}
 
       {/* 网格 / 等高线 */}
       {Array.from({ length: 8 }, (_, i) => (
@@ -540,10 +598,15 @@ function LakeShapes({ satellite }) {
       {Array.from({ length: 16 }, (_, i) => (
         <line key={'h' + i} x1="0" y1={i * 60} x2={W} y2={i * 60} stroke="rgba(255,255,255,.035)" strokeWidth="1" />
       ))}
-      <path d="M0 690c60-26 96-14 140 6s84 14 130-6" fill="none" stroke="rgba(216,248,79,.1)" strokeWidth="1.3" />
-      <path d="M0 812c54-20 92-8 134 12s86 12 126-8" fill="none" stroke="rgba(216,248,79,.08)" strokeWidth="1.3" />
+      {/* 指北针 */}
+      <g transform="translate(30 70)" opacity=".45">
+        <path d="M0 -12 L4 6 L0 2 L-4 6 Z" fill="#d8f84f" />
+        <text x="0" y="-16" textAnchor="middle" fill="#d8f84f" fontSize="8" fontWeight="800">N</text>
+      </g>
 
-      <text x="22" y="34" fill="rgba(255,255,255,.26)" fontSize="10" fontWeight="700" letterSpacing="2.5">千岛湖 · 示意水域</text>
+      <text x="22" y="34" fill="rgba(255,255,255,.26)" fontSize="10" fontWeight="700" letterSpacing="2.5">
+        {showLake ? '千岛湖 · 示意水域' : '当前区域 · 标点示意'}
+      </text>
     </g>
   );
 }
