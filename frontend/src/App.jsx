@@ -3,7 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from './store.jsx';
 import { SPRING, MOTION_VARIANTS, ENABLE_MOTION } from './motion/config.js';
 import { useReducedMotionSafe, useEdgeBack, useHaptic } from './motion/hooks.js';
-import { playWaterSplash, unlockWaterSound } from './utils/waterSound.js';
+import { armWaterSound, playWaterSplash, unlockWaterSound, preloadWaterSound } from './utils/waterSound.js';
+
+// 页面加载即把内联音效预解码为 AudioBuffer，第一次按 Tab 时无需等待网络/解码
+preloadWaterSound();
 import HomePage from './pages/HomePage.jsx';
 import FishingIndexPage from './pages/FishingIndexPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
@@ -39,7 +42,7 @@ export default function App() {
   const goTab = (key) => {
     if (key !== tab) {
       vibrate(6);
-      playWaterSplash();
+      playWaterSplash(key);
     }
     setTab(key);
     setVisited((v) => (v.includes(key) ? v : [...v, key]));
@@ -129,6 +132,7 @@ export default function App() {
           <button
             key={t.key}
             className={`tabbar-item ${tab === t.key ? 'active' : ''}`}
+            onPointerDown={() => { if (t.key !== tab) armWaterSound(t.key); }}
             onClick={() => goTab(t.key)}
             aria-label={t.label}
             aria-current={tab === t.key ? 'page' : undefined}
