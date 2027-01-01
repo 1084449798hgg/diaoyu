@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { api, todayStr } from '../api.js';
 import { useToast, useLocation } from '../store.jsx';
 import { Sheet, Spinner, AnimatedNumber } from '../components/ui.jsx';
@@ -8,6 +9,7 @@ import { resolveFishImage, FISH_ATLAS } from '../fishAtlas.js';
 import { goldenWindows } from '../utils/windows.js';
 import { useGeolocation } from '../hooks/useGeolocation.js';
 import { reverseGeocode } from '../utils/reverseGeocode.js';
+import { useReducedMotionSafe } from '../motion/hooks.js';
 
 /**
  * 首页 v4：深墨绿 hero（品牌 / 四钓法 / 大评分 / 黄金段）
@@ -20,6 +22,14 @@ const METHODS = [
   { key: 'sea', label: '海钓', en: 'SEA', cat: 'sea', defaultSpecies: '海鲈鱼' },
   { key: 'pond', label: '钓场', en: 'POND', cat: 'freshwater', defaultSpecies: '鲫鱼' },
 ];
+
+/** 顶部钓法 type → 对应的写实场景背景图（静态资源，四张同色调统一处理） */
+const HERO_BG = {
+  freshwater: '/hero/freshwater.webp', // 湖泊薄雾 · 台钓
+  lure: '/hero/lure.webp',             // 山间溪流 · 路亚
+  sea: '/hero/sea.webp',               // 礁石海岸 · 海钓
+  pond: '/hero/pond.webp',             // 黑坑钓场 · 钓场
+};
 
 function scoreTitle(score) {
   if (score >= 78) return '极佳';
@@ -72,6 +82,7 @@ function dedupeByImage(list = [], limit = 4) {
 export default function HomePage({ active = true, onNavigateToMap, onNavigateToCommunity, onNavigateToProfile, onPublish, onOpenReasoning, onOpenAtlas }) {
   const showToast = useToast();
   const { setLocation } = useLocation();
+  const reduce = useReducedMotionSafe();
   const [spots, setSpots] = useState([]);
   const [speciesList, setSpeciesList] = useState([]);
   const [spotId, setSpotId] = useState(1);
@@ -103,6 +114,11 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
   const hasGps = !!gps;
   const activeLoc = gps || DEFAULT_LOC;
   const spot = spots.find((s) => s.id === spotId); // 提前定义：下面的同步 effect 依赖数组会引用
+
+  // 预加载四张钓法背景图，切换 type 时不出现空白/闪烁
+  useEffect(() => {
+    Object.values(HERO_BG).forEach((src) => { const img = new Image(); img.src = src; });
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -346,6 +362,21 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
     <div className="page hx-home">
       {/* ---------- Hero ---------- */}
       <div className="hx-hero">
+        {/* 背景图随顶部钓法 type 切换，交叉淡入；不改任何既有交互 */}
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={method}
+            className="hx-hero-bg"
+            style={{ '--hero-img': `url(${HERO_BG[method] || HERO_BG.freshwater})` }}
+            initial={{ opacity: 0, scale: 1.045 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.62, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden="true"
+          />
+        </AnimatePresence>
+        <div className="hx-hero-veil" aria-hidden="true" />
+
         <div className="hx-top">
           <div style={{ minWidth: 0 }}>
             <div className="hx-brand">钓鱼佬<sup>ANGLER</sup></div>

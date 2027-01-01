@@ -235,19 +235,35 @@ body {
 /* ===================== 首页 ===================== */
 .hx-hero {
   margin: 0 -16px; padding: 18px 20px 64px; position: relative; overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 82% -10%, rgba(216, 248, 79, .18), transparent 58%),
-    radial-gradient(90% 70% at 8% 4%, rgba(78, 168, 132, .16), transparent 62%),
-    linear-gradient(168deg, #16342a 0%, #0d1a15 52%, #0a1411 100%);
+  background: linear-gradient(168deg, #16342a 0%, #0d1a15 52%, #0a1411 100%);
   color: #fff;
 }
+/* 钓法场景背景图：--hero-img 由 HomePage 按 method 注入。
+   两层深色蒙层与图片同属一层，交叉淡入时不会出现亮度跳变；左上文字区对比度优先。 */
+.hx-hero > .hx-hero-bg {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(180deg, rgba(5,18,14,.9) 0%, rgba(6,22,17,.76) 34%, rgba(6,20,16,.82) 68%, rgba(8,18,15,.96) 100%),
+    linear-gradient(90deg, rgba(5,18,14,.52) 0%, rgba(5,18,14,.16) 54%, transparent 100%),
+    var(--hero-img);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  will-change: opacity, transform;
+}
+.hx-hero > .hx-hero-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 82% -10%, rgba(216, 248, 79, .16), transparent 58%),
+    radial-gradient(90% 70% at 8% 4%, rgba(78, 168, 132, .13), transparent 62%);
+}
 .hx-hero::before {
-  content: ""; position: absolute; inset: 0; opacity: .5;
+  content: ""; position: absolute; inset: 0; opacity: .5; z-index: 1;
   background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
   background-size: 26px 26px;
   mask-image: radial-gradient(120% 80% at 50% 0%, #000 20%, transparent 78%);
 }
-.hx-hero > * { position: relative; z-index: 1; }
+.hx-hero > * { position: relative; z-index: 2; }
 .hx-top { display: flex; align-items: flex-start; gap: 10px; }
 .hx-brand { font-family: var(--font-cursive); font-size: 34px; font-weight: 400; letter-spacing: .04em; line-height: 1; }
 .hx-brand sup { font-family: var(--font-sans); font-size: 8px; letter-spacing: .18em; color: rgba(216,248,79,.9); vertical-align: super; margin-left: 5px; font-weight: 700; }
