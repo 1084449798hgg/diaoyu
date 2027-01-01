@@ -351,9 +351,9 @@ export default function HomePage({ active = true, onNavigateToMap, onNavigateToC
   const quad = (() => {
     if (!cur) return [];
     const windCell = { icon: 'wind', label: '风力', value: windLevel(cur.windSpeed), unit: '级', sub: `${cur.windDir}风 ${Math.round(cur.windSpeed)}m/s` };
-    const pressureCell = { icon: 'gauge', label: '气压', value: `${Math.round(cur.pressure)}`, unit: 'hPa', sub: `${pDelta >= 0 ? '↑' : '↓'} ${Math.abs(pDelta)} hPa`, subColor: pDelta >= 0 ? '#c2410c' : '#3f7d3a' };
+    const pressureCell = { icon: 'gauge', label: '气压', value: `${Math.round(cur.pressure)}`, unit: 'hPa', sub: `${pDelta >= 0 ? '↑' : '↓'} ${Math.abs(pDelta)} hPa`, subColor: pDelta >= 0 ? 'var(--q-up)' : 'var(--q-down)' };
     const tempCell = { icon: 'thermo', label: '气温', value: `${Math.round(cur.temp)}`, unit: '℃', sub: `体感 ${Math.round(cur.temp - 1)}℃` };
-    const waterCell = { icon: 'water', label: '水温', value: `${cur.waterTemp?.toFixed?.(1) ?? '--'}`, unit: '℃', sub: `${wDelta >= 0 ? '↑' : '↓'} ${Math.abs(wDelta)}℃`, subColor: wDelta >= 0 ? '#c2410c' : '#3f7d3a' };
+    const waterCell = { icon: 'water', label: '水温', value: `${cur.waterTemp?.toFixed?.(1) ?? '--'}`, unit: '℃', sub: `${wDelta >= 0 ? '↑' : '↓'} ${Math.abs(wDelta)}℃`, subColor: wDelta >= 0 ? 'var(--q-up)' : 'var(--q-down)' };
     const o2Cell = { icon: 'drop', label: '溶氧', value: cur.dissolvedOxygen?.toFixed?.(1) ?? '--', unit: 'mg/L', sub: '光合估算' };
     if (method === 'sea') return [windCell, { icon: 'water', label: '浪高', value: '0.4', unit: 'm', sub: '近岸平稳' }, { icon: 'clock', label: '潮汐', value: tideLabel(tide), unit: '', sub: tideSub(tide) }, waterCell];
     if (method === 'lure') return [waterCell, windCell, pressureCell, o2Cell];

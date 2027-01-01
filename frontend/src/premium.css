@@ -322,19 +322,50 @@ body {
 .hx-panel { margin: -46px 0 0; position: relative; z-index: 3; }
 .hx-panel-inner { background: var(--paper); border-radius: 32px 32px 0 0; padding: 22px 16px 8px; margin: 0 -16px; }
 
-/* 四格指标：白卡无缝拼接 */
+/* 四格指标：暖苔灰磨砂卡 + 墨绿数字（低饱和高级色，布局与交互不变） */
 .hx-quad {
-  display: grid; grid-template-columns: 1fr 1fr; background: var(--surface);
-  border-radius: var(--r-lg); border: 1px solid var(--hair); box-shadow: var(--shadow-card); overflow: hidden;
+  --q-bg: #e9ede4;
+  --q-bg-2: #dfe6da;
+  --q-border: rgba(20, 44, 32, .1);
+  --q-line: rgba(20, 44, 32, .11);
+  --q-label: #4c6153;
+  --q-value: #14231a;
+  --q-unit: #5f7365;
+  --q-sub: #5b6f60;
+  --q-up: #a8613c;
+  --q-down: #4b7a49;
+  --q-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 2px 6px rgba(18,38,28,.05), 0 14px 34px rgba(18,38,28,.09);
+  display: grid; grid-template-columns: 1fr 1fr;
+  background: linear-gradient(158deg, var(--q-bg) 0%, var(--q-bg-2) 100%);
+  border-radius: var(--r-lg); border: 1px solid var(--q-border);
+  box-shadow: var(--q-shadow); overflow: hidden;
 }
 .hx-quad-cell { padding: 15px 16px 14px; position: relative; }
-.hx-quad-cell:nth-child(1) { border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
-.hx-quad-cell:nth-child(2) { border-bottom: 1px solid var(--hair); }
-.hx-quad-cell:nth-child(3) { border-right: 1px solid var(--hair); }
-.hx-quad-label { display: flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .1em; color: var(--ink-3); text-transform: uppercase; }
-.hx-quad-value { font-family: var(--font-num); font-size: 27px; font-weight: 800; letter-spacing: -.04em; margin-top: 8px; line-height: 1; color: var(--ink); }
-.hx-quad-value small { font-size: 11px; font-weight: 600; color: var(--ink-3); margin-left: 2px; letter-spacing: 0; }
-.hx-quad-sub { font-size: 9.5px; color: var(--ink-3); margin-top: 5px; }
+.hx-quad-cell:nth-child(1) { border-right: 1px solid var(--q-line); border-bottom: 1px solid var(--q-line); }
+.hx-quad-cell:nth-child(2) { border-bottom: 1px solid var(--q-line); }
+.hx-quad-cell:nth-child(3) { border-right: 1px solid var(--q-line); }
+/* 用 .hx-quad 前缀提高特异性，覆盖后段「极小字统一提到 --ink-2」的无障碍规则 */
+.hx-quad .hx-quad-label { display: flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .1em; color: var(--q-label); text-transform: uppercase; }
+.hx-quad .hx-quad-value { font-family: var(--font-num); font-size: 27px; font-weight: 800; letter-spacing: -.04em; margin-top: 8px; line-height: 1; color: var(--q-value); }
+.hx-quad .hx-quad-value small { font-size: 11px; font-weight: 600; color: var(--q-unit); margin-left: 2px; letter-spacing: 0; }
+.hx-quad .hx-quad-sub { font-size: 9.5px; color: var(--q-sub); margin-top: 5px; }
+/* 深色主题：同一套语义令牌翻转为墨绿深卡，保持同等级质感 */
+[data-theme='dark'] .hx-quad {
+  --q-bg: #1b2620;
+  --q-bg-2: #141d18;
+  --q-border: rgba(216, 240, 220, .09);
+  --q-line: rgba(216, 240, 220, .1);
+  --q-label: #8ea394;
+  --q-value: #eef4ec;
+  --q-unit: #9aab9c;
+  --q-sub: #8fa192;
+  --q-up: #d89a72;
+  --q-down: #7fc38c;
+  --q-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 2px 6px rgba(0,0,0,.2), 0 14px 34px rgba(0,0,0,.28);
+}
+@media (prefers-contrast: more) {
+  .hx-quad { --q-line: rgba(20, 44, 32, .24); --q-label: #3f5245; --q-sub: #4b5f50; }
+}
 
 /* 快捷入口：圆形描边 */
 .hx-quick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 18px 0 4px; }
